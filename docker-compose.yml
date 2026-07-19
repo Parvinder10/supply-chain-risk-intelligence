@@ -1,0 +1,94 @@
+version: '3.8'
+
+services:
+  # Database Service (Postgres)
+  db:
+    image: postgres:15
+    container_name: sc_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_MULTIPLE_DATABASES: supply_chain_oltp,supply_chain_dwh
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./src/database/init_multi_db.sh:/docker-entrypoint-initdb.d/init_multi_db.sh
+
+  # Kafka Coordination (Zookeeper)
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: sc_zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  # Kafka Messaging Broker
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: sc_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  # Apache Spark (Master Node)
+  spark-master:
+    image: bitnami/spark:3.5.1
+    container_name: sc_spark_master
+    environment:
+      - SPARK_MODE=master
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+
+  # Apache Spark (Worker Node)
+  spark-worker:
+    image: bitnami/spark:3.5.1
+    container_name: sc_spark_worker
+    depends_on:
+      - spark-master
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+
+  # FastAPI REST Web Application
+  api:
+    build: .
+    container_name: sc_api
+    depends_on:
+      - db
+      - kafka
+    ports:
+      - "8000:8000"
+    environment:
+      - PIPELINE_CONFIG_PATH=/app/config/pipeline_config.yaml
+      - STRICT_DB=true
+      - USE_SQLITE=false
+    volumes:
+      - .:/app
+
+  # Apache Airflow Webserver
+  airflow-webserver:
+    image: apache/airflow:2.7.2-python3.10
+    container_name: sc_airflow_webserver
+    depends_on:
+      - db
+    ports:
+      - "8080:8080"
+    environment:
+      - LOAD_EXAMPES=False
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://postgres:postgres@db:5432/supply_chain_dwh
+    volumes:
+      - ./src/airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/dags/src
+      - ./config:/opt/airflow/config
+
+volumes:
+  db_data:

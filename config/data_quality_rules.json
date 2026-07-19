@@ -1,0 +1,60 @@
+{
+  "rules": {
+    "suppliers": [
+      {
+        "field": "supplier_id",
+        "rule_type": "not_null"
+      },
+      {
+        "field": "risk_rating",
+        "rule_type": "range",
+        "min": 1.0,
+        "max": 5.0
+      }
+    ],
+    "warehouses": [
+      {
+        "field": "warehouse_id",
+        "rule_type": "not_null"
+      },
+      {
+        "field": "capacity",
+        "rule_type": "range",
+        "min": 1.0
+      },
+      {
+        "field": "current_utilization",
+        "rule_type": "range",
+        "min": 0.0,
+        "max": 100.0
+      }
+    ],
+    "purchase_orders": [
+      {
+        "field": "order_id",
+        "rule_type": "not_null"
+      },
+      {
+        "field": "total_amount",
+        "rule_type": "range",
+        "min": 0.0
+      },
+      {
+        "field": "status",
+        "rule_type": "allowed_values",
+        "values": ["Pending", "Approved", "Shipped", "Delivered", "Cancelled"]
+      }
+    ],
+    "shipments": [
+      {
+        "field": "shipment_id",
+        "rule_type": "not_null"
+      },
+      {
+        "field": "status",
+        "rule_type": "allowed_values",
+        "values": ["In Transit", "Delayed", "Delivered", "Scheduled", "Cancelled"]
+      }
+    ]
+  }
+}
